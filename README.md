@@ -1,34 +1,108 @@
 # syntax
 
-A parser for Vertex source tokens, for procedural macros, after Rust's
-[syn](https://github.com/dtolnay/syn).
+A Vertex syntax tree and parser for procedural macros. Parses `macros.TokenStream` inputs into structured AST nodes (`DeriveInput`, `Data`, `Fields`, `Variant`, `Type`, `Path`, `Generics`, `Attribute`, `Meta`, `Lit`, and full items) that also implement `macros.ToTokens` for seamless use with `quote`.
+
+## Installation
+
+Add `syntax` to your macro module's `vs.mod`:
+
+```text
+require syntax git https://github.com/vertex-language/syntax
+```
+
+Or with the CLI:
+
+```bash
+vertex add syntax --git https://github.com/vertex-language/syntax
+```
+
+### Features
+
+- `derive` *(default)* — `DeriveInput`, `Data`, `Fields`, `Field`, `Variant`, `Type`, `Path`, `Generics`, `Attribute`, `Meta`, `Lit`, `ParseBuffer`, and `Error`.
+- `full` — adds full item, statement, and expression parsing (`Item`, `ItemFunc`, `ItemImpl`, `Block`, `Expr`, `Stmt`, `File`).
+
+Enable `full` in `vs.mod`:
+
+```text
+require syntax git https://github.com/vertex-language/syntax features full
+```
+
+## Examples
+
+### Parsing a `@deriveMacro` Input
+
+Use `parseMacroInput` to parse the incoming `TokenStream` into a `DeriveInput`, split generics for an `implement` block, and report syntax errors with `e.toCompileError()`:
 
 ```vertex
 import { TokenStream } from "macros"
-import { DeriveInput, parse } from "syntax"
+import { quote } from "quote"
+import { DeriveInput, parseMacroInput } from "syntax"
 
-@deriveMacro(MyTrait, attributes(myTrait))
-public func deriveMyTrait(input: TokenStream) -> TokenStream {
-    let input: DeriveInput = match parse(input) {
-        Ok(v) => v
+@deriveMacro(TypeName)
+public func deriveTypeName(input: TokenStream) -> TokenStream {
+    let input: DeriveInput = match parseMacroInput(input) {
+        Ok(i) => i
         Err(e) => return e.toCompileError()
     }
-    // ...
+    let name = &input.ident
+    let (implGenerics, tyGenerics, whereClause) = input.generics.splitForImpl()
+    quote {
+        implement #implGenerics #name #tyGenerics #whereClause {
+            public func typeName() -> &static string {
+                stringify(#name)
+            }
+        }
+    }
 }
 ```
 
-- `Parse`, `ParseBuffer`, `parse`, `parseStr`, and `Error` (`toCompileError`
-  emits compiler diagnostics at the failing token spans).
-- `DeriveInput`, `Data`, `Fields`, `Field`, `Variant`, `Attribute`, `Meta`,
-  `Visibility`, `Generics` (`splitForImpl`, `makeWhereClause`), `WhereClause`,
-  `Path`, `Type`, `Lit`, `Expr`, and `ToTokens` for all of them.
-- Features:
-  - `derive` (default): `DeriveInput`, types, generics, attributes, and
-    expressions.
-  - `full`: functions (`ItemFn`), `implement` blocks (`ItemImpl`), traits
-    (`ItemTrait`), files, statements, and the rest of the item grammar.
+### Inspecting Struct Fields and Attributes
+
+Walk `input.data` and `Attribute` metadata to read field names, types, and `@attr(...)` arguments:
+
+```vertex
+import { Data, DeriveInput, Fields, Meta, parseStr } from "syntax"
+
+func describeStruct(src: &string) -> syntax.Result<Vec<string>> {
+    let input: DeriveInput = parseStr(src)?
+    var out: Vec<string> = Vec.new()
+    match &input.data {
+        Data.Struct(s) => match &s.fields {
+            Fields.Named(named) => {
+                for field in named.named.iter() {
+                    if let Some(ident) = &field.ident {
+                        out.push(ident.name().toString())
+                    }
+                }
+            }
+            _ => {}
+        }
+        _ => {}
+    }
+    Ok(out)
+}
+```
+
+### Parsing Full Items (`feature full`)
+
+With the `full` feature enabled, parse functions, `implement` blocks, or whole source files:
+
+```vertex
+import { File, Item, parseStr } from "syntax"
+
+func listFunctions(source: &string) -> syntax.Result<Vec<string>> {
+    let file: File = parseStr(source)?
+    var names: Vec<string> = Vec.new()
+    for item in file.items.iter() {
+        match item {
+            Item.Func(f) => names.push(f.sig.ident.name().toString())
+            _ => {}
+        }
+    }
+    Ok(names)
+}
+```
 
 ## License
 
-[MIT](LICENSE). It's ported from syn, by David Tolnay and its contributors,
-which is offered under MIT or Apache 2.0 and used here under MIT.
+MIT — see [LICENSE](LICENSE).
