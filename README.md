@@ -1,37 +1,28 @@
 # syntax
 
-A Vertex syntax tree and parser for procedural macros. Parses `macros.TokenStream` inputs into structured AST nodes (`DeriveInput`, `Data`, `Fields`, `Variant`, `Type`, `Path`, `Generics`, `Attribute`, `Meta`, `Lit`, and full items) that also implement `macros.ToTokens` for seamless use with `quote`.
+Vertex syntax tree and parser for [Vertex](https://github.com/vertex-language/vertex) procedural macros, parsing `macros.TokenStream` inputs into structured AST nodes that implement `macros.ToTokens`.
 
 ## Installation
+
+Install [Vertex](https://github.com/vertex-language/vertex) if you haven't yet:
+
+```bash
+# Linux and macOS
+curl -fsSL https://vertex-language.github.io/install.sh | sh
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://vertex-language.github.io/install.ps1 | iex
+```
+
+Then add `syntax` to your macro module:
 
 ```bash
 vertex add syntax
 ```
 
-Or add `syntax` to your macro module's `vs.mod`:
-
-```pkl
-deps {
-    syntax = "*"
-}
-```
-
-### Features
-
-- `derive` *(default)* — `DeriveInput`, `Data`, `Fields`, `Field`, `Variant`, `Type`, `Path`, `Generics`, `Attribute`, `Meta`, `Lit`, `ParseBuffer`, and `Error`.
-- `full` — adds full item, statement, and expression parsing (`Item`, `ItemFunc`, `ItemImpl`, `Block`, `Expr`, `Stmt`, `File`).
-
-Enable `full` in `vs.mod`:
-
-```text
-require syntax git https://github.com/vertex-language/syntax features full
-```
-
-## Examples
-
-### Parsing a `@deriveMacro` Input
-
-Use `parseMacroInput` to parse the incoming `TokenStream` into a `DeriveInput`, split generics for an `implement` block, and report syntax errors with `e.toCompileError()`:
+## Usage
 
 ```vertex
 import { TokenStream } from "macros"
@@ -56,12 +47,33 @@ public func deriveTypeName(input: TokenStream) -> TokenStream {
 }
 ```
 
-### Inspecting Struct Fields and Attributes
+Or add `syntax` manually in `vs.mod`:
 
-Walk `input.data` and `Attribute` metadata to read field names, types, and `@attr(...)` arguments:
+```pkl
+deps {
+    syntax = "*"
+}
+```
+
+### Features
+
+- `derive` *(default)* — `DeriveInput`, `Data`, `Fields`, `Field`, `Variant`, `Type`, `Path`, `Generics`, `Attribute`, `Meta`, `Lit`, `ParseBuffer`, and `Error`.
+- `full` — adds full item, statement, and expression parsing (`Item`, `ItemFunc`, `ItemImpl`, `Block`, `Expr`, `Stmt`, `File`).
+
+Enable `full` with `vertex add syntax -F full`, or in `vs.mod`:
+
+```pkl
+deps {
+    syntax { features { "full" } }
+}
+```
+
+### Inspecting Struct Fields
+
+Walk `input.data` and `Attribute` metadata to inspect field names, types, and `@attr(...)` arguments:
 
 ```vertex
-import { Data, DeriveInput, Fields, Meta, parseStr } from "syntax"
+import { Data, DeriveInput, Fields, parseStr } from "syntax"
 
 func describeStruct(src: &string) -> syntax.Result<Vec<string>> {
     let input: DeriveInput = parseStr(src)?
@@ -83,9 +95,9 @@ func describeStruct(src: &string) -> syntax.Result<Vec<string>> {
 }
 ```
 
-### Parsing Full Items (`feature full`)
+### Parsing Full Items (`full` feature)
 
-With the `full` feature enabled, parse functions, `implement` blocks, or whole source files:
+With `full` enabled, parse functions, `implement` blocks, or complete source files:
 
 ```vertex
 import { File, Item, parseStr } from "syntax"
@@ -101,6 +113,12 @@ func listFunctions(source: &string) -> syntax.Result<Vec<string>> {
     }
     Ok(names)
 }
+```
+
+## Testing
+
+```bash
+vertex test
 ```
 
 ## License
