@@ -4,16 +4,16 @@ A Vertex syntax tree and parser for procedural macros. Parses `macros.TokenStrea
 
 ## Installation
 
-Add `syntax` to your macro module's `vs.mod`:
-
-```text
-require syntax git https://github.com/vertex-language/syntax
+```bash
+vertex add syntax
 ```
 
-Or with the CLI:
+Or add `syntax` to your macro module's `vs.mod`:
 
-```bash
-vertex add syntax --git https://github.com/vertex-language/syntax
+```pkl
+deps {
+    syntax = "*"
+}
 ```
 
 ### Features
